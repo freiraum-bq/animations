@@ -27,6 +27,7 @@ from morph_py import (  # noqa: E402
     load_preset,
     load_preset_zip,
     load_square,
+    open_image,
     preset_zip,
     run_morph,
     save_preset,
@@ -232,6 +233,17 @@ try:
     check("load_preset_zip rejects a zip without a preset", False)
 except ValueError as e:
     check("load_preset_zip rejects a zip without a preset", "missing" in str(e), str(e))
+with tempfile.TemporaryDirectory() as tmp:
+    good = Path(tmp) / "ok.png"
+    Image.fromarray(res["source"]).save(good)
+    broken = Path(tmp) / "broken.png"  # what molab makes of a PNG: invalid UTF-8 -> U+FFFD
+    broken.write_bytes(good.read_bytes().decode("utf-8", "replace").encode("utf-8"))
+    try:
+        open_image(broken)
+        raised = False
+    except OSError:
+        raised = True
+    check("open_image: reads a PNG; a text-mangled one raises outside the browser (no fetch)", np.array_equal(open_image(good), res["source"]) and raised)
 check("widget_source: the local widget.js when run from the repo", widget_source() == Path(__file__).resolve().parents[1] / "widget.js")
 
 morph_presets = Path(__file__).resolve().parents[2] / "morph" / "presets"

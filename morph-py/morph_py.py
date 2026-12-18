@@ -43,6 +43,9 @@ with app.setup:
     WIDGET_URL = "https://cdn.jsdelivr.net/gh/freiraum-bq/animations@main/morph-py/widget.js"
     # Shown on start (skipped if the folder is missing); compute replaces it.
     DEFAULT_PRESET = HERE / "presets" / "honest1"
+    # molab copies the repo into the browser as text, which breaks binary files (PNG bytes that
+    # are not UTF-8 become U+FFFD); such files are fetched from here instead.
+    REPO_RAW = "https://raw.githubusercontent.com/freiraum-bq/animations/main/"
     GRID_SIZES = [32, 48, 64, 96, 128]
     EXACT_MAX_N = 64  # the exact solver builds an (N²)×(N²) matrix: 134 MB at N = 64
     COLOUR_WEIGHT = 255.0  # morph's per-target weight when a custom target is used
@@ -395,10 +398,35 @@ def save_preset(result, name, root):
 
 
 @app.function
+def open_image(path):
+    """RGB array of an image file. In the browser, a file that arrived broken (molab copies the
+    repo as text) is fetched from the repo on GitHub instead."""
+    try:
+        return np.asarray(Image.open(path).convert("RGB"))
+    except OSError:
+        if not IN_BROWSER:
+            raise
+    try:
+        rel = Path(path).resolve().relative_to(HERE.parent).as_posix()
+    except ValueError:
+        raise OSError(f"{path} is not a valid image") from None
+    import js  # Pyodide: a synchronous request is fine, the kernel runs in a web worker
+
+    req = js.XMLHttpRequest.new()
+    req.open("GET", REPO_RAW + rel, False)
+    req.overrideMimeType("text/plain; charset=x-user-defined")  # raw bytes, one per char
+    req.send(None)
+    if req.status != 200:
+        raise OSError(f"{path} is broken and {REPO_RAW + rel} gave HTTP {req.status}")
+    data = bytes(ord(c) & 0xFF for c in req.responseText)
+    return np.asarray(Image.open(io.BytesIO(data)).convert("RGB"))
+
+
+@app.function
 def load_preset(folder):
     """Preset folder -> the same result dict as run_morph (proximity / cost None if unknown)."""
-    src = np.asarray(Image.open(folder / "source.png").convert("RGB"))
-    tgt = np.asarray(Image.open(folder / "target.png").convert("RGB"))
+    src = open_image(folder / "source.png")
+    tgt = open_image(folder / "target.png")
     perm = np.asarray(json.loads((folder / "assignments.json").read_text()), dtype=np.int64)
     n = src.shape[0]
     if src.shape != (n, n, 3) or tgt.shape != src.shape:
@@ -685,8 +713,14 @@ def _(
     # shows the default preset if there is one.
     _n = int(n_select.value)
     _first = get_result() is None and not compute_button.value
+    _start = None  # the start preset, or why it could not be loaded
     if _first and DEFAULT_PRESET.is_dir():
-        set_result(load_preset(DEFAULT_PRESET))
+        try:
+            set_result(load_preset(DEFAULT_PRESET))
+            _start = True
+        except (OSError, ValueError) as _e:
+            _start = f"<small>start preset **{DEFAULT_PRESET.name}** not loaded ({_e}); showing the built-in images</small>"
+    if _start is True:
         _note = mo.md(
             f"<small>showing the preset **{DEFAULT_PRESET.name}**; upload images and press **compute** for your own</small>"
         )
@@ -725,7 +759,7 @@ def _(
             ),
         )
         set_result(_r)
-        _note = mo.md("")
+        _note = mo.md(_start or "")
     _note
     return
 
