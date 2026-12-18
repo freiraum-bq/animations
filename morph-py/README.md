@@ -10,9 +10,10 @@ self-contained Python port of the idea behind [Spu7Nix/obamify](https://github.c
 ## Try it in the browser
 
 - **GitHub Pages:** <https://freiraum-bq.github.io/animations/morph-py/>
-- **molab:** <https://molab.marimo.io/github/freiraum-bq/animations/blob/main/morph-py/morph_py.py/wasm>
+- **molab:** <https://molab.marimo.io/github/freiraum-bq/animations/blob/main/morph-py/morph_py.py/wasm?mode=read&show-code=false>
 
-Both run the notebook in your browser (Python via Pyodide / WebAssembly): nothing is installed,
+The molab link opens the app view (`mode=read`, code hidden; viewers can still show the code
+or fork it); drop `?mode=read&show-code=false` for the editable notebook. Both run the notebook in your browser (Python via Pyodide / WebAssembly): nothing is installed,
 no login, and uploaded pictures and music never leave your computer. The first load takes
 ~20–30 s (Python starts in the page). Use Chrome or Edge: the MP4 export needs WebCodecs, and it
 and the music libraries come from esm.sh, so stay online. In the browser, presets are
