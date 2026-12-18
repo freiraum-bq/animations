@@ -1,0 +1,20 @@
+__pycache__/
+.venv/
+__marimo__/
+.ipynb_checkpoints/
+.DS_Store
+node_modules/
+1991morphin/images/
+1991morphin/exports/
+1991morphin/tests/out/
+
+# not published (yet): stay on disk, out of the public repo
+IDEA.md
+1991morphin/
+doodles/
+flock/
+langton/
+morph/
+terrain/
+# personal presets (pictures)
+morph-py/presets/
