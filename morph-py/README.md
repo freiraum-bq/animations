@@ -37,8 +37,11 @@ uvx marimo edit --sandbox morph-py/morph_py.py     # or: marimo run --sandbox â€
 editing it, re-run the widget cell (hot reload on save needs `ANYWIDGET_HMR=1` and `watchfiles`,
 not tested).
 
-Without uploads the notebook uses two built-in images made in code: a colour field with a yellow
-disc and a navy square (source) and a yellow smiley on dark blue (target).
+On start the notebook shows the preset `presets/honest1/`: its images are the source and target
+until you upload your own, and grid N, algorithm, proximity, rounds and seed start at its
+`settings.json`, so **compute** reproduces it (same cost). Without that folder it uses two
+built-in images made in code: a colour field with a yellow disc and a navy square (source) and a
+yellow smiley on dark blue (target), with N = 64 and proximity 13.
 
 ## Controls
 

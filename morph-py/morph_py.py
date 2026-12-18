@@ -68,8 +68,8 @@ def _():
     $\;255\,\lVert c_a - c_b\rVert^2 + \bigl(p\,\lVert x_a - x_b\rVert^2\bigr)^2$, with RGB colours $c$,
     grid positions $x$ (measured on a 128-cell grid) and proximity weight $p$.
 
-    On start it shows the preset **honest1**. **compute** without uploads uses two built-in images
-    (colour field → smiley). An uploaded image gets **zoom** and
+    On start it shows the preset **honest1**, and its two images are used until you upload your
+    own (without that preset: two built-in images, colour field → smiley). An uploaded image gets **zoom** and
     **x / y offset** sliders that pick the square cut-out (live preview, as in morph). Settings in
     the first block only take effect when you press **compute**; the animation controls act live.
     Under the canvas: **♫ music** (quakes + arrows, bands set below), **save gif** and **save mp4**
@@ -282,14 +282,15 @@ def data_url(img, size):
 
 
 @app.function
-def crop_panel(file, zoom, x, y, im, builtin):
+def crop_panel(file, zoom, x, y, im, builtin, label="built-in image"):
     """Upload button, live preview of the cut-out and (for an uploaded image) its crop sliders.
 
-    Returns (preview array, panel). Like morph's image_crop_gui.
+    Returns (preview array, panel). Like morph's image_crop_gui. builtin(n) gives the n×n image
+    used without an upload, label names it.
     """
     if im is None:
         preview = builtin(PREVIEW_SIDE)
-        controls = [mo.md("<small>built-in image; upload one to zoom / move the cut-out</small>")]
+        controls = [mo.md(f"<small>{label}; upload one to zoom / move the cut-out</small>")]
     else:
         preview = crop_square(im, PREVIEW_SIDE, zoom.value, x.value, y.value)
         controls = [zoom, x, y]
@@ -423,6 +424,15 @@ def open_image(path):
 
 
 @app.function
+def preset_images(folder):
+    """(source, target) of a preset folder as PIL images, or None if missing / unreadable."""
+    try:
+        return tuple(Image.fromarray(open_image(folder / f)) for f in ("source.png", "target.png"))
+    except (OSError, ValueError):
+        return None
+
+
+@app.function
 def load_preset(folder):
     """Preset folder -> the same result dict as run_morph (proximity / cost None if unknown)."""
     src = open_image(folder / "source.png")
@@ -527,6 +537,16 @@ def _():
         gif_size=400,
         mp4_size=1024,
     )
+    # The start preset's assignment settings, so 'compute' on its images reproduces it.
+    try:
+        _st = json.loads((DEFAULT_PRESET / "settings.json").read_text())
+        if int(_st["n"]) in GRID_SIZES and _st.get("algorithm") in ("swap search", "exact"):
+            DEFAULTS.update(
+                n=int(_st["n"]), algorithm=_st["algorithm"], proximity=float(_st["proximity"]),
+                rounds=int(_st.get("rounds", DEFAULTS["rounds"])), seed=int(_st.get("seed", DEFAULTS["seed"])),
+            )
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     return (DEFAULTS,)
 
 
@@ -629,6 +649,24 @@ def _(DEFAULTS):
 
 
 @app.cell
+def _():
+    # Images used without an upload (previews and compute): the start preset's, else built-in.
+    _imgs = preset_images(DEFAULT_PRESET) if DEFAULT_PRESET.is_dir() else None
+    if _imgs:
+        def default_source(n):
+            return crop_square(_imgs[0], n)
+
+        def default_target(n):
+            return crop_square(_imgs[1], n)
+
+        default_label = f"image of the preset {DEFAULT_PRESET.name}"
+    else:
+        default_source, default_target = synthetic_source, synthetic_target
+        default_label = "built-in image"
+    return default_label, default_source, default_target
+
+
+@app.cell
 def _(source_file, target_file):
     # Decode each upload once (EXIF-rotated, max 1024 px); crop sliders then only re-cut it.
     _src = source_file.contents()
@@ -642,6 +680,9 @@ def _(source_file, target_file):
 def _(
     algo_select,
     compute_button,
+    default_label,
+    default_source,
+    default_target,
     n_select,
     proximity_slider,
     rounds_slider,
@@ -658,8 +699,8 @@ def _(
     tgt_zoom,
 ):
     # Live previews of both cut-outs and their 50 % overlap (as in morph's setup dialog).
-    _src_prev, _src_panel = crop_panel(source_file, src_zoom, src_x, src_y, source_img, synthetic_source)
-    _tgt_prev, _tgt_panel = crop_panel(target_file, tgt_zoom, tgt_x, tgt_y, target_img, synthetic_target)
+    _src_prev, _src_panel = crop_panel(source_file, src_zoom, src_x, src_y, source_img, default_source, default_label)
+    _tgt_prev, _tgt_panel = crop_panel(target_file, tgt_zoom, tgt_x, tgt_y, target_img, default_target, default_label)
     _overlap = ((_src_prev.astype(np.uint16) + _tgt_prev) // 2).astype(np.uint8)
     mo.vstack(
         [
@@ -691,17 +732,19 @@ def _():
 def _(
     algo_select,
     compute_button,
+    default_source,
+    default_target,
     get_result,
     n_select,
     proximity_slider,
     rounds_slider,
     seed_input,
     set_result,
+    source_file,
     source_img,
     src_x,
     src_y,
     src_zoom,
-    source_file,
     target_file,
     target_img,
     tgt_x,
@@ -736,10 +779,10 @@ def _(
         )
     else:
         _r = run_morph(
-            synthetic_source(_n)
+            default_source(_n)
             if source_img is None
             else crop_square(source_img, _n, src_zoom.value, src_x.value, src_y.value),
-            synthetic_target(_n)
+            default_target(_n)
             if target_img is None
             else crop_square(target_img, _n, tgt_zoom.value, tgt_x.value, tgt_y.value),
             algorithm=algo_select.value,
@@ -747,7 +790,7 @@ def _(
             rounds=int(rounds_slider.value),
             seed=int(seed_input.value),
         )
-        # what produced this result, for presets (None = built-in image)
+        # what produced this result, for presets (None = no upload: default_label's image)
         _r["settings"] = dict(
             rounds=int(rounds_slider.value),
             seed=int(seed_input.value),
