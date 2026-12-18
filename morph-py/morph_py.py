@@ -35,11 +35,14 @@ with app.setup:
 
     # widget.js sits next to this notebook (mo.notebook_dir() is None when imported).
     HERE = Path(__file__).resolve().parent
-    # In the browser (WebAssembly: molab /wasm, GitHub Pages) there is no folder next to the
-    # notebook: the widget is loaded from a URL and presets travel as .zip files.
+    # In the browser (WebAssembly: molab /wasm, html-wasm exports) presets travel as .zip files;
+    # molab copies the repo's files into the browser, other hosts may not (see widget_source).
     IN_BROWSER = sys.platform == "emscripten"
-    # Published copy of widget.js (GitHub Pages: right MIME type and CORS, unlike raw GitHub).
-    WIDGET_URL = "https://freiraum-bq.github.io/animations/morph-py/widget.js"
+    # Published copy of widget.js for hosts without the repo's files (jsDelivr: JS MIME type +
+    # CORS, unlike raw GitHub). molab copies the repo into the browser, so it uses the file.
+    WIDGET_URL = "https://cdn.jsdelivr.net/gh/freiraum-bq/animations@main/morph-py/widget.js"
+    # Shown on start (skipped if the folder is missing); compute replaces it.
+    DEFAULT_PRESET = HERE / "presets" / "honest1"
     GRID_SIZES = [32, 48, 64, 96, 128]
     EXACT_MAX_N = 64  # the exact solver builds an (N²)×(N²) matrix: 134 MB at N = 64
     COLOUR_WEIGHT = 255.0  # morph's per-target weight when a custom target is used
@@ -62,7 +65,8 @@ def _():
     $\;255\,\lVert c_a - c_b\rVert^2 + \bigl(p\,\lVert x_a - x_b\rVert^2\bigr)^2$, with RGB colours $c$,
     grid positions $x$ (measured on a 128-cell grid) and proximity weight $p$.
 
-    No upload → two built-in images (colour field → smiley). An uploaded image gets **zoom** and
+    On start it shows the preset **honest1**. **compute** without uploads uses two built-in images
+    (colour field → smiley). An uploaded image gets **zoom** and
     **x / y offset** sliders that pick the square cut-out (live preview, as in morph). Settings in
     the first block only take effect when you press **compute**; the animation controls act live.
     Under the canvas: **♫ music** (quakes + arrows, bands set below), **save gif** and **save mp4**
@@ -321,7 +325,7 @@ def hz_steps(decades=((10, 100), (100, 1000), (1000, 10000)), per_decade=90):
 @app.function
 def widget_source():
     """widget.js for anywidget's _esm: the local file (hot reload) or, in the browser, a URL:
-    next to the page if it is served there (GitHub Pages export), else the published copy."""
+    next to the page if it is served there (an html-wasm export), else the published copy."""
     local = HERE / "widget.js"
     if local.is_file():
         return local
@@ -677,9 +681,16 @@ def _(
     tgt_zoom,
 ):
     # Runs on the first load and on 'compute'. Other control changes only re-run this cell
-    # to show the hint; the last result (and the running animation) stays.
+    # to show the hint; the last result (and the running animation) stays. The first load
+    # shows the default preset if there is one.
     _n = int(n_select.value)
-    if not (compute_button.value or get_result() is None):
+    _first = get_result() is None and not compute_button.value
+    if _first and DEFAULT_PRESET.is_dir():
+        set_result(load_preset(DEFAULT_PRESET))
+        _note = mo.md(
+            f"<small>showing the preset **{DEFAULT_PRESET.name}**; upload images and press **compute** for your own</small>"
+        )
+    elif not (compute_button.value or get_result() is None):
         _note = mo.md("<small>changed settings apply after **compute**</small>")
     elif algo_select.value == "exact" and _n > EXACT_MAX_N:
         _note = mo.callout(

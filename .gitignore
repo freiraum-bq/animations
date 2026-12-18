@@ -16,5 +16,6 @@ flock/
 langton/
 morph/
 terrain/
-# personal presets (pictures)
-morph-py/presets/
+# personal presets (pictures); honest1 is the published default
+morph-py/presets/*
+!morph-py/presets/honest1/

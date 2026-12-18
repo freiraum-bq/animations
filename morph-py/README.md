@@ -9,20 +9,21 @@ self-contained Python port of the idea behind [Spu7Nix/obamify](https://github.c
 
 ## Try it in the browser
 
-- **GitHub Pages:** <https://freiraum-bq.github.io/animations/morph-py/>
-- **molab:** <https://molab.marimo.io/github/freiraum-bq/animations/blob/main/morph-py/morph_py.py/wasm?mode=read&show-code=false>
+**[Open morph-py on molab](https://molab.marimo.io/github/freiraum-bq/animations/blob/main/morph-py/morph_py.py/wasm?mode=read&show-code=false)**
 
-The molab link opens the app view (`mode=read`, code hidden; viewers can still show the code
-or fork it); drop `?mode=read&show-code=false` for the editable notebook. Both run the notebook in your browser (Python via Pyodide / WebAssembly): nothing is installed,
-no login, and uploaded pictures and music never leave your computer. The first load takes
-~20–30 s (Python starts in the page). Use Chrome or Edge: the MP4 export needs WebCodecs, and it
+The link opens the app view (code hidden; viewers can still show the code or fork it); drop
+`?mode=read&show-code=false` for the editable notebook. The notebook runs in your browser
+(Python via Pyodide / WebAssembly): nothing is installed, no login, and uploaded pictures and
+music never leave your computer. It starts with the preset **honest1**. The first load takes
+~20–40 s (Python starts in the page). Use Chrome or Edge: the MP4 export needs WebCodecs, and it
 and the music libraries come from esm.sh, so stay online. In the browser, presets are
 **download / load preset .zip** files instead of folders. Measured in headless Chromium:
 swap search N = 64 in 0.8 + 0.3 s, exact N = 64 in 17 + 13 s, a 20 s MP4 at 512 px in 26 s.
 
-The browser version loads `widget.js` from next to the page (Pages) or from the published Pages
-copy (molab; the export's worker is then started through a same-origin blob). A push to `main`
-re-publishes both via `.github/workflows/pages.yml`; molab reads the notebook from `main`.
+molab reads `main` and copies the repo's files into the browser, so the notebook finds
+`widget.js` and `presets/honest1/` next to itself, as locally. Elsewhere (a plain
+`marimo export html-wasm`) it falls back to `widget.js` on jsDelivr and starts without the
+preset; the export's worker is then started through a same-origin blob.
 
 ## Run locally
 
@@ -83,7 +84,7 @@ how far the cells still are from their goals.
 | gif px | 256 / 400 (default, as morph) / 512 |
 | preset name + download preset .zip | the result on screen as `<name>.zip` (one folder with the preset files; name sanitised, date + time if empty) |
 | load preset .zip | opens such a zip (also a flat one); replaces the result without computing |
-| save preset (local only) | writes the result on screen to `morph-py/presets/<name>/` (`_2`, `_3` … if taken) |
+| save preset (local only) | writes the result on screen to `morph-py/presets/<name>/` (`_2`, `_3` … if taken; git-ignored except `honest1`, the start preset) |
 | saved + load (local only) | every folder in `morph-py/presets/` and a sibling `morph/presets/` if present; loading replaces the result without computing |
 
 The band sliders give each decade the same length and are linear inside it: 10–100 Hz in 1 Hz

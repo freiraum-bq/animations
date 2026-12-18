@@ -1,0 +1,22 @@
+{
+  "n": 128,
+  "algorithm": "swap search",
+  "proximity": 1.0,
+  "seconds": 0.3582768339983886,
+  "cost": 18429168855.0,
+  "identity_cost": 79565371065.0,
+  "rounds": 400,
+  "seed": 0,
+  "source": {
+    "file": "honest.jpg",
+    "zoom": 1.95,
+    "x": -0.96,
+    "y": -0.68
+  },
+  "target": {
+    "file": "honest.jpg",
+    "zoom": 1.9,
+    "x": 1.0,
+    "y": -0.86
+  }
+}
